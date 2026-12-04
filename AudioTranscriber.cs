@@ -44,6 +44,8 @@ public sealed class TranscriptBuffer
     {
         if (string.IsNullOrWhiteSpace(text))
             return;
+        // 先转简体：繁体形式的模板句（請不吝點讚…）才骗不过 Boilerplate 过滤，也统一下游字形
+        text = TextZh.MaybeSimplify(text);
         //模板句幻觉在这里就挡住，免得污染视觉提示词里的「同刻语音」
         if (TranscriptSanitizer.IsBoilerplate(text))
             return;
@@ -89,7 +91,7 @@ public static class AudioTranscriber
         string ffmpeg,
         string videoPath,
         VideoAnalysisOptions options,
-        IAudioRecognizerProvider? localProvider,
+        IAuditoryModel? localProvider,
         IProgress<double>? progress = null,
         ILogger? logger = null,
         TranscriptBuffer? live = null,
@@ -106,6 +108,7 @@ public static class AudioTranscriber
         IAudioRecognizer? recognizer = null;
         HttpClient? http = null;
         int chunkIndex = 0;
+        float peak = 0f;   // 音轨峰值：本机识别为空但有能量（歌曲/强 BGM）时回退在线
 
         try
         {
@@ -119,6 +122,11 @@ public static class AudioTranscriber
                 long total = await FfmpegTool.DecodeAudioChunksAsync(ffmpeg, videoPath, options.AudioChunkSamples,
                     (samples, count, startSeconds) => {
                         chunkStart = startSeconds; //VAD 输出是同步的，此时记录的时间戳即为该段语音的大致位置
+                        for (int i = 0; i < count; i += 16)
+                        {
+                            float a = Math.Abs(samples[i]);
+                            if (a > peak) peak = a;
+                        }
                         localRecognizer.AcceptWaveform(samples, count);
                         progress?.Report(startSeconds + count / 16000.0);
                         return Task.CompletedTask;
@@ -126,6 +134,17 @@ public static class AudioTranscriber
 
                 localRecognizer.Flush(); //促使 VAD 吐出末尾语音段
                 progress?.Report(total / 16000.0);
+
+                // 容灾：本机 VAD 对"人声+伴奏"可能整个滤空（日语歌实测），
+                // 音频有明显能量且配置了在线转写 → 回退在线重转一遍
+                if (buffer.Count == 0 && peak > 0.02f && options.HasOnlineTranscribe && options.LocalFallbackOnline)
+                {
+                    logger?.LogInformation("[视频理解] 本机识别为空但音轨有能量（歌曲/强 BGM），回退在线转写");
+                    try { if (recognizer != null) localProvider!.DestroyAudioRecognizer(recognizer); } catch { }
+                    recognizer = null;
+                    TranscriptResult online = await TranscribeAsync(ffmpeg, videoPath, options, null, progress, logger, live, ct);
+                    return new TranscriptResult(online.Mode + "（本机为空回退）", online.Lines, online.Note);
+                }
             }
             else
             {
@@ -169,7 +188,10 @@ public static class AudioTranscriber
         }
         finally
         {
-            recognizer?.Dispose();
+            if (recognizer != null && localProvider != null)
+            {
+                try { localProvider.DestroyAudioRecognizer(recognizer); } catch { }
+            }
             if (chunkDirectory != null)
             {
                 try
