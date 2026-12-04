@@ -1,5 +1,5 @@
 {
-  "Version": "5.5.0",
+  "Version": "5.5.4",
   "Dependencies": {
     "Alife.Function.FunctionCaller": "",
     "Alife.Function.AIModelUtility": "",
