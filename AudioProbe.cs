@@ -658,6 +658,7 @@ public static class TranscriptSanitizer
 
         List<TranscriptLine> kept = result.Lines
             .Where(line => IsBoilerplate(line.Text) == false)
+            .Select(line => line with { Text = TextZh.MaybeSimplify(line.Text) })
             .ToList();
         int boilerplateCount = result.Lines.Count - kept.Count;
 
