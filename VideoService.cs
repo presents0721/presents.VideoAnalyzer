@@ -28,7 +28,7 @@ public class VideoService(
     // 单个视觉模型：这是"下拉选择"功能之前一直在用的取模型方式（视觉感知 VisionService 同样如此），
     // 框架能稳定解析。集合形式 IEnumerable<IVisionModel> 在本框架里解析不到，故保留此项作为主路径。
     IVisionModel? visionModel = null,
-    IAudioRecognizerProvider? audioRecognizerProvider = null,
+    IAuditoryModel? audioRecognizerProvider = null,
     IEnumerable<IVisionModel>? allVisionModels = null,
     IServiceProvider? serviceProvider = null) :
     ChatBehaviour,
