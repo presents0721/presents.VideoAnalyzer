@@ -168,6 +168,10 @@ public class VideoServiceConfig
     [Description("作用：每块音频多大喂给识别器一次，16000=1 秒。怎么选：本机 SenseVoice 时直接顶满 640000（40 秒/块），内存只多占 2.5MB，不影响显存；在线转写时调小可让请求更碎更快出结果，调大则请求更少更省")]
     public int AudioChunkSamples { get; set; } = 640000;
 
+    [DisplayName("本机识别为空时回退在线转写")]
+    [Description("开（默认）：本机 SenseVoice 没识别出内容但音轨有明显能量（歌曲/强 BGM）时，改用在线转写补一遍（会消耗在线额度）。没有配置在线转写时该项无效。")]
+    public bool LocalFallbackOnline { get; set; } = true;
+
     [DisplayName("上传转码码率（kbps）")]
     [Description("作用：在线转写前把音频块压成 mp3 的码率，只在本机无模型、走在线直连时生效。怎么选：普通话清晰 64~96 足够；嘈杂/唱歌/多人 128~192；要最准 256（流量翻倍）")]
     public int UploadBitrateKbps { get; set; } = 128;
@@ -233,6 +237,7 @@ public class VideoServiceConfig
             OnlineTranscribeEndpoint = OnlineTranscribeEndpoint,
             OnlineTranscribeModel = OnlineTranscribeModel,
             OnlineTranscribeApiKey = OnlineTranscribeApiKey,
+            LocalFallbackOnline = LocalFallbackOnline,
             WithAudio = withAudio,
             ContextEnabled = ContextEnabled,
             SegmentSize = Limit(SegmentSize, 1, 30),
@@ -262,6 +267,7 @@ public record VideoAnalysisOptions
     public string OnlineTranscribeModel { get; init; } = "whisper-1";
     public string OnlineTranscribeApiKey { get; init; } = string.Empty;
     public bool WithAudio { get; init; } = true;
+    public bool LocalFallbackOnline { get; init; } = true;
     public bool ContextEnabled { get; init; } = true;
     public int SegmentSize { get; init; } = 6;
     public int ContextLookback { get; init; } = 2;
